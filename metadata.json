@@ -1,0 +1,5 @@
+{
+  "name": "Mimicry AI - Voice Cloner",
+  "description": "A sophisticated AI tool that analyzes reference audio or video to clone voice characteristics and generates speech from text in English, Urdu, or Roman Urdu.",
+  "requestFramePermissions": []
+}
