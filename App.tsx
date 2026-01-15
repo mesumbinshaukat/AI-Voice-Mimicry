@@ -20,7 +20,7 @@ const App: React.FC = () => {
 
   const handleScriptSubmit = async (scriptText: string) => {
     if (!referenceMedia) return;
-    
+
     setScript(scriptText);
     setCurrentStep(AppStep.PROCESSING);
     setError(null);
@@ -34,10 +34,43 @@ const App: React.FC = () => {
         throw new Error("No audio returned from API");
       }
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || "An unexpected error occurred during voice cloning.");
-      setCurrentStep(AppStep.SCRIPT);
+      if (err.message === "AI_LIMIT_REACHED") {
+        // Handle Browser Fallback
+        handleBrowserSpeech(scriptText);
+      } else {
+        console.error(err);
+        setError(err.message || "An unexpected error occurred during voice cloning.");
+        setCurrentStep(AppStep.SCRIPT);
+      }
     }
+  };
+
+  const handleBrowserSpeech = (text: string) => {
+    setError("⚠️ Note: AI quotas reached. Using local browser voice as a professional fallback.");
+
+    // Simple Web Speech API Implementation
+    const utterance = new SpeechSynthesisUtterance(text);
+
+    // Try to find a voice that matches the language
+    const voices = window.speechSynthesis.getVoices();
+    const isUrdu = /[\u0600-\u06FF]/.test(text) || text.toLowerCase().includes('mein') || text.toLowerCase().includes('apko');
+
+    if (isUrdu) {
+      // Try to find Urdu or Hindi voice as fallback
+      const urduVoice = voices.find(v => v.lang.includes('ur') || v.lang.includes('hi'));
+      if (urduVoice) utterance.voice = urduVoice;
+      utterance.pitch = 0.9;
+      utterance.rate = 0.95;
+    } else {
+      const engVoice = voices.find(v => v.lang.includes('en'));
+      if (engVoice) utterance.voice = engVoice;
+    }
+
+    window.speechSynthesis.speak(utterance);
+
+    // We don't have base64, so we just stay on the SCRIPT step but show the notification
+    // or we could show a "Playing Local Speech" state.
+    setCurrentStep(AppStep.SCRIPT);
   };
 
   const resetApp = () => {
@@ -72,7 +105,7 @@ const App: React.FC = () => {
 
         {/* Content Area */}
         <div className="min-h-[400px] flex flex-col items-center justify-start">
-          
+
           {error && (
             <div className="w-full max-w-2xl bg-red-500/10 border border-red-500/50 text-red-300 p-4 rounded-lg mb-6 flex items-start">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3 mt-0.5 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
@@ -87,8 +120,8 @@ const App: React.FC = () => {
           )}
 
           {currentStep === AppStep.SCRIPT && referenceMedia && (
-            <ScriptInput 
-              referenceMedia={referenceMedia} 
+            <ScriptInput
+              referenceMedia={referenceMedia}
               onSubmit={handleScriptSubmit}
               onBack={() => setCurrentStep(AppStep.UPLOAD)}
             />
@@ -108,7 +141,7 @@ const App: React.FC = () => {
           )}
 
           {currentStep === AppStep.RESULT && generatedAudioBase64 && (
-            <ResultView 
+            <ResultView
               audioBase64={generatedAudioBase64}
               onReset={resetApp}
               script={script}
@@ -116,7 +149,7 @@ const App: React.FC = () => {
           )}
         </div>
       </div>
-      
+
       {/* Footer */}
       <div className="fixed bottom-4 w-full text-center text-slate-600 text-xs z-10 pointer-events-none">
         Powered by Gemini 2.0 Flash Exp (Auto-Fallback Enabled)
